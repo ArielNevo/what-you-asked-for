@@ -8,46 +8,41 @@ const keep = {
   set: (v) => { try { localStorage.setItem("wyaf-lang", v); } catch { /* private window */ } },
 };
 
-/* home: a request is typed, then its world opens from the cursor */
-const world = $(".world");
-if (world) {
-  const img = $("#world-img"), vid = $("#world-vid"), typed = $("#typed"), caret = $("#caret"), full = $("#prompt-full"), stage = $(".stage");
-  let run = 0;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const play = (n, id) => {
-    if (calm || saver) return;
-    vid.src = `media/shots/world-${n}.mp4`;
-    vid.play().then(() => { if (id === run) vid.classList.add("on"); }).catch(() => {});
-  };
-  const open = async (n, anim) => {
-    const id = ++run, f = data.films[n - 1];
-    $$(".strip button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.n === n)));
-    $("#watch").href = `films/${f.slug}/`;
-    if (full.textContent !== f.prompt) full.textContent = f.prompt;
-    $("#line").dataset.full = f.prompt;
-    $$(".portal").forEach((p) => p.remove());
-    const next = new Image(); next.src = `media/img/world-${n}.webp`;
-    const ready = next.decode().catch(() => {});
-    const swap = () => { vid.classList.remove("on"); vid.pause(); img.src = next.src; world.style.setProperty("--y", f.y); world.classList.add("born"); play(n, id); };
-    if (!anim || calm) { typed.textContent = f.prompt; await ready; if (id === run) swap(); return; }
-    const step = Math.min(26, 1100 / f.prompt.length), t0 = performance.now();
-    for (let k = 0; k < f.prompt.length;) {
-      k = Math.min(f.prompt.length, Math.ceil((performance.now() - t0) / step));
-      typed.textContent = f.prompt.slice(0, k);
-      await wait(16); if (id !== run) return;
-    }
-    await Promise.all([ready, wait(160)]); if (id !== run) return;
-    const st = stage.getBoundingClientRect(), p = document.createElement("div");
-    const box = (r) => ({ left: `${r.left - st.left}px`, top: `${r.top - st.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-    p.className = "portal"; stage.append(p);
-    await p.animate([box(caret.getBoundingClientRect()), box(world.getBoundingClientRect())], { duration: 620, easing: "cubic-bezier(.7,0,.15,1)", fill: "forwards" }).finished.catch(() => {});
-    if (id !== run) { p.remove(); return; }
-    swap();
-    p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, fill: "forwards", easing: "ease-out" }).finished.then(() => p.remove(), () => p.remove());
-  };
-  $$(".strip button").forEach((b) => b.addEventListener("click", () => open(+b.dataset.n, true)));
-  open(data.first, document.visibilityState === "visible" && scrollY < 100);
-}
+/* the map: pointing at a film puts its request in the middle; a film you opened turns its line blue */
+const line = (m, n) => $$(`.l${n}`, m);
+const seen = new Set((() => { try { return JSON.parse(localStorage.getItem("wyaf-seen") || "[]"); } catch { return []; } })());
+if (data.seen) { seen.add(data.seen); try { localStorage.setItem("wyaf-seen", JSON.stringify([...seen])); } catch { /* private window */ } }
+$$(".map").forEach((m) => {
+  seen.forEach((n) => { line(m, n).forEach((l) => l.classList.add("seen")); const li = $(`li[data-n="${n}"]`, m); if (li) { li.classList.add("seen"); $(".sr", li).append(" (כבר פתחתם)"); } });
+  const hub = $(".hub", m), typed = $("#typed", m);
+  let timer = 0, back = 0;
+  $$("li", m).forEach((li) => {
+    const n = +li.dataset.n, a = $("a", li), disc = $(".disc", li);
+    const on = () => {
+      clearTimeout(back); clearInterval(timer); line(m, n).forEach((l) => l.classList.add("on"));
+      if (!typed) return;
+      const text = data.prompts[n - 1], t0 = performance.now(); hub.classList.add("asking"); typed.textContent = calm ? text : "";
+      if (calm) return;
+      timer = setInterval(() => { const k = Math.ceil((performance.now() - t0) / 16); typed.textContent = text.slice(0, k); if (k >= text.length) clearInterval(timer); }, 16);
+      if (!saver && !$("video", disc)) { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.loop = true; v.src = `media/shots/node-${n}.mp4`; v.addEventListener("playing", () => { v.style.opacity = 1; }, { once: true }); v.style.opacity = 0; disc.append(v); }
+      const v = $("video", disc); if (v) v.play().catch(() => {});
+    };
+    const off = () => { line(m, n).forEach((l) => l.classList.remove("on")); const v = $("video", disc); if (v) v.pause(); if (hub) back = setTimeout(() => { clearInterval(timer); hub.classList.remove("asking"); }, 450); };
+    a.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") on(); }); a.addEventListener("pointerleave", off);
+    a.addEventListener("focus", () => { if (a.matches(":focus-visible")) on(); }); a.addEventListener("blur", off);
+  });
+});
+/* the circle that was chosen opens into its film */
+addEventListener("pageswap", (e) => {
+  if (!e.viewTransition || !e.activation || !e.activation.entry.url) return;
+  const to = new URL(e.activation.entry.url).pathname, a = $$(".map li a, .questions a").find((x) => x.pathname === to && x.getBoundingClientRect().bottom > 0 && x.getBoundingClientRect().top < innerHeight);
+  const el = a && (a.matches(".questions a") ? $("img", a) : $(".disc", a)); if (!el) return;
+  const film = $("#film"); if (film) film.style.viewTransitionName = "none";
+  el.style.viewTransitionName = `film-${a.dataset.n || a.parentElement.dataset.n}`; const tidy = () => { el.style.viewTransitionName = ""; }; e.viewTransition.ready.catch(() => {}); e.viewTransition.finished.then(tidy, tidy);
+});
+if (document.documentElement.classList.contains("intro")) setTimeout(() => document.documentElement.classList.remove("intro"), 3200);
+const one = $("#one");
+if (one) { let i = 0; $("#another").addEventListener("click", () => { i = (i + 1) % data.talk.length; one.textContent = data.talk[i]; }); one.setAttribute("aria-live", "polite"); }
 
 /* films: one player, two versions, the same second */
 function player(video, buttons, note) {
@@ -100,13 +95,15 @@ const copy = async (text, out) => {
 };
 const deck = $("#deck");
 if (deck) {
-  let i = 0; const q = data.talk;
+  let i = 0, q = data.talk;
   const show = () => {
     $("#deck-q").textContent = q[i]; $("#deck-n").textContent = `${i + 1} מתוך ${q.length}`;
     $("#deck-prev").disabled = i === 0; $("#deck-next").textContent = i === q.length - 1 ? "חזרה להתחלה" : "השאלה הבאה";
   };
   const go = (d) => { i = (i + d + q.length) % q.length; show(); };
-  $("[data-talk]").addEventListener("click", () => { i = 0; show(); deck.showModal(); $("#deck-next").focus(); });
+  const open = (list, at) => { q = list; i = at; show(); deck.showModal(); $("#deck-next").focus(); };
+  $$("[data-talk]").forEach((b) => b.addEventListener("click", () => { const from = +b.dataset.talk || 0, n = +b.dataset.count || data.talk.length; open(data.talk.slice(from, from + n), 0); }));
+  $$("[data-random]").forEach((b) => b.addEventListener("click", () => open(data.talk, Math.floor(Math.random() * data.talk.length))));
   $("#deck-next").addEventListener("click", () => go(1));
   $("#deck-prev").addEventListener("click", () => { go(-1); if (i === 0) $("#deck-next").focus(); });
   deck.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") go(1); if (e.key === "ArrowRight" && i > 0) go(-1); });

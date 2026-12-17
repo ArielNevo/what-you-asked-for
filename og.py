@@ -24,7 +24,9 @@ def card(src, text, out, size=62):
     for i, t in enumerate(lines): d.text((1152, y0 + i * lh), t[::-1], font=f, fill="#00163A", anchor="ra")  # plain Hebrew, no digits: reversing is enough
     c.save(I / out, quality=86)
 
-card("world-3.webp", "מה שביקשת", "og.jpg", 128)
+card("poster-3.webp", "מה שביקשת", "og.jpg", 128)
 card("making-still.webp", "לספר סיפור עם בינה מלאכותית, על בינה מלאכותית", "og-story.jpg")
-for n, q in enumerate(qs, 1): card(f"world-{n}.webp", q, f"og-{n}.jpg")
+card("poster-5.webp", "שאלות לדיון על בינה מלאכותית", "og-questions.jpg")
+card("poster-6.webp", "הסרט שלכם: שמונה עקרונות", "og-create.jpg")
+for n, q in enumerate(qs, 1): card(f"poster-{n}.webp", q, f"og-{n}.jpg")
 print(len(qs), "cards")

@@ -6,8 +6,9 @@
 
 ## מבנה
 
-- `src/content.mjs`: כל הטקסטים של הסרטים והעצות
-- `src/style.css`, `src/app.js`: עיצוב והתנהגות, בלי ספריות חיצוניות
+- `src/content.mjs`: הטקסטים של הסרטים
+- `src/guide.mjs`: הדמויות לדיון, העקרונות והמקורות שלהם
+- `src/style.css`, `src/app.js`, `src/first.js`: עיצוב והתנהגות, בלי ספריות חיצוניות
 - `build.mjs`: בונה את העמודים אל `docs/`, שממנה האתר מתפרסם
 - `node build.mjs` לבנייה, `node serve.mjs` לצפייה מקומית
 
